@@ -1,5 +1,6 @@
 import { Environment } from './environment.js';
 import { GyroscopeAssembly } from './gyroscope.js';
+import { ObstacleManager } from './obstacles.js';
 import { Physics } from './physics.js';
 import { PlatformManager } from './platforms.js';
 import { Player } from './player.js';
@@ -34,6 +35,7 @@ class Game {
       140
     );
     this.platformManager = new PlatformManager(this.width, Math.floor(this.height * 0.78));
+    this.obstacleManager = new ObstacleManager(this.width);
     this.spotlight = new SpotlightSystem(this.width, this.height);
 
     this.ui = new UI({
@@ -182,6 +184,14 @@ class Game {
       this.gyroscope.update(dt, this.player);
       this.platformManager.update(dt, this.gyroscope);
       this.platformManager.resolvePlayerCollision(this.player, dt);
+      const groundY = Math.floor(this.height * 0.78);
+      this.obstacleManager.update(
+        dt,
+        groundY,
+        this.player,
+        this.platformManager,
+        () => this.triggerGameOver()
+      );
       this.spotlight.update(dt);
       this.environment.update(dt, this.player.x);
 
@@ -201,6 +211,7 @@ class Game {
       const groundY = Math.floor(this.height * 0.78);
       this.gyroscope.render(this.ctx, groundY);
       this.platformManager.render(this.ctx);
+      this.obstacleManager.render(this.ctx, groundY);
       this.player.render(this.ctx);
       this.spotlight.render(
         this.ctx,

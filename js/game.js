@@ -1,4 +1,5 @@
 import { Environment } from './environment.js';
+import { GyroscopeAssembly } from './gyroscope.js';
 import { Physics } from './physics.js';
 import { Player } from './player.js';
 import { UI } from './ui.js';
@@ -24,6 +25,12 @@ class Game {
     this.physics = new Physics();
     this.environment = new Environment();
     this.player = new Player(this.width * 0.25, this.height * 0.78 - 24);
+    this.gyroscope = new GyroscopeAssembly(
+      this.width * 0.42,
+      Math.floor(this.height * 0.78) - 56,
+      this.width * 0.46,
+      140
+    );
 
     this.ui = new UI({
       onPlay: () => this.startLevel(this.currentLevel),
@@ -40,6 +47,22 @@ class Game {
 
     this.handleResize = this.handleResize.bind(this);
     this.loop = this.loop.bind(this);
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'KeyE' && this.state === 'playing' && this.gyroscope.playerNearby) {
+        this.gyroscope.interact();
+      }
+    });
+
+    this.canvas.addEventListener('click', (e) => {
+      if (this.state !== 'playing') return;
+      const rect = this.canvas.getBoundingClientRect();
+      const cx = e.clientX - rect.left;
+      const cy = e.clientY - rect.top;
+      if (Math.hypot(cx - this.gyroscope.x, cy - this.gyroscope.y) <= this.gyroscope.radius + 16) {
+        this.gyroscope.interact();
+      }
+    });
   }
 
   init() {
@@ -123,6 +146,7 @@ class Game {
   update(dt) {
     if (this.state === 'playing') {
       this.player.update(dt, this.physics, this.width, this.height);
+      this.gyroscope.update(dt, this.player);
       this.environment.update(dt, this.player.x);
 
       const progress = Math.max(0, Math.min(1, this.player.x / Math.max(1, this.width - 40)));
@@ -138,6 +162,8 @@ class Game {
     this.environment.render(this.ctx, this.width, this.height);
 
     if (this.state !== 'menu') {
+      const groundY = Math.floor(this.height * 0.78);
+      this.gyroscope.render(this.ctx, groundY);
       this.player.render(this.ctx);
     }
   }

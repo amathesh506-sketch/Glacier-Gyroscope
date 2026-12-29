@@ -51,6 +51,9 @@ class Game {
     this.loop = this.loop.bind(this);
 
     this.tiltKeys = { q: false, e: false };
+    this.mouseTorque = 0;
+    this.dragStartX = 0;
+
     window.addEventListener('keydown', (e) => {
       if (e.code === 'KeyQ') this.tiltKeys.q = true;
       if (e.code === 'KeyE') this.tiltKeys.e = true;
@@ -58,6 +61,33 @@ class Game {
     window.addEventListener('keyup', (e) => {
       if (e.code === 'KeyQ') this.tiltKeys.q = false;
       if (e.code === 'KeyE') this.tiltKeys.e = false;
+    });
+
+    this.canvas.addEventListener('mousedown', (e) => {
+      if (this.state !== 'playing') return;
+      const rect = this.canvas.getBoundingClientRect();
+      const cx = e.clientX - rect.left;
+      const cy = e.clientY - rect.top;
+      if (Math.hypot(cx - this.gyroscope.x, cy - this.gyroscope.y) <= this.gyroscope.radius + 24) {
+        this.gyroscope.isDragging = true;
+        this.dragStartX = cx;
+      }
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (!this.gyroscope.isDragging) return;
+      const rect = this.canvas.getBoundingClientRect();
+      const cx = e.clientX - rect.left;
+      this.mouseTorque = Math.max(-1, Math.min(1, (cx - this.dragStartX) / 40));
+    });
+
+    window.addEventListener('mouseup', () => {
+      this.gyroscope.isDragging = false;
+      this.mouseTorque = 0;
+    });
+
+    document.getElementById('btn-tutorial-close')?.addEventListener('click', () => {
+      document.getElementById('tutorial-banner')?.classList.add('hidden');
     });
   }
 
@@ -81,6 +111,7 @@ class Game {
     const info = LEVELS[level] || LEVELS[1];
     this.ui.showScreen(null);
     this.ui.setHudVisible(true);
+    document.getElementById('tutorial-banner')?.classList.remove('hidden');
     this.ui.updateHud({
       levelLabel: info.name,
       objective: info.objective,
@@ -142,7 +173,8 @@ class Game {
   update(dt) {
     if (this.state === 'playing') {
       this.player.update(dt, this.physics, this.width, this.height);
-      const torqueDir = (this.tiltKeys.e ? 1 : 0) - (this.tiltKeys.q ? 1 : 0);
+      const keyTorque = (this.tiltKeys.e ? 1 : 0) - (this.tiltKeys.q ? 1 : 0);
+      const torqueDir = this.gyroscope.isDragging ? this.mouseTorque : keyTorque;
       this.gyroscope.setTorqueInput(torqueDir);
       this.gyroscope.update(dt, this.player);
       this.platformManager.update(dt, this.gyroscope);

@@ -39,6 +39,8 @@ export class GyroscopeAssembly {
     this.state = 'misaligned';
 
     this.torqueInput = 0; // -1 (left/Q) .. +1 (right/E)
+    this.isDragging = false;
+    this.stabilizedTimer = 0;
   }
 
   setTorqueInput(dir) {
@@ -47,6 +49,9 @@ export class GyroscopeAssembly {
 
   update(dt, player) {
     this.pulseTime += dt;
+    if (this.stabilizedTimer > 0) {
+      this.stabilizedTimer = Math.max(0, this.stabilizedTimer - dt);
+    }
 
     // Check proximity to player
     const dx = player.x - this.x;
@@ -54,8 +59,9 @@ export class GyroscopeAssembly {
     this.playerNearby = Math.hypot(dx, dy) < 110;
 
     // Simplified 2D precession physics:
-    // 1. Player torque gently pushes orientation
-    const playerTorque = this.playerNearby ? this.torqueInput * 4.2 : 0;
+    // 1. Player torque gently pushes orientation (keyboard when nearby, or mouse drag)
+    const canControl = this.playerNearby || this.isDragging;
+    const playerTorque = canControl ? this.torqueInput * 4.2 : 0;
 
     // 2. Precession restoring/wobble torque proportional to tilt & spin
     const precessionWobble = Math.sin(this.pulseTime * this.precessionFreq) * 0.35 * Math.sin(this.orientation);
@@ -84,9 +90,14 @@ export class GyroscopeAssembly {
     }
 
     // Compute stability (1.0 when orientation == 0, 0.0 at >= 0.75 rad)
+    const prevState = this.state;
     const absTilt = Math.abs(this.orientation);
     this.stability = Math.max(0, Math.min(1, 1 - absTilt / 0.75));
     this.state = absTilt <= this.alignmentTolerance ? 'aligned' : 'misaligned';
+
+    if (prevState !== 'aligned' && this.state === 'aligned') {
+      this.stabilizedTimer = 1.6; // Show "STABILIZED!" feedback
+    }
 
     // Core spins faster when aligned & stable
     const coreSpeed = 2.5 + this.stability * 7.0;
@@ -187,15 +198,34 @@ export class GyroscopeAssembly {
     ctx.fill();
     ctx.restore();
 
+    // Stability arc indicator around the gyroscope
+    const arcRadius = this.radius + 11;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(0, 0, arcRadius, -Math.PI * 0.85, -Math.PI * 0.15);
+    ctx.stroke();
+
+    ctx.strokeStyle = isAligned ? '#7ee8fa' : '#ffb86c';
+    ctx.beginPath();
+    ctx.arc(0, 0, arcRadius, -Math.PI * 0.85, -Math.PI * 0.85 + Math.PI * 0.7 * this.stability);
+    ctx.stroke();
+
     // Beginner-friendly alignment & control prompt
-    if (this.playerNearby) {
+    const pct = Math.round(this.stability * 100);
+    if (this.stabilizedTimer > 0) {
+      ctx.fillStyle = '#7ee8fa';
+      ctx.font = '700 13px system-ui, -apple-system, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('STABILIZED! Bridge Locked', 0, -this.radius - 20);
+    } else if (this.playerNearby || this.isDragging) {
       ctx.fillStyle = 'rgba(232, 248, 255, 0.92)';
       ctx.font = '600 12px system-ui, -apple-system, sans-serif';
       ctx.textAlign = 'center';
       const statusText = isAligned
-        ? 'ALIGNED • Bridge Stable'
-        : '[Q / E] Tilt to Align';
-      ctx.fillText(statusText, 0, -this.radius - 16);
+        ? `ALIGNED (${pct}%) • Bridge Stable`
+        : `[Q / E] or Drag to Align (${pct}%)`;
+      ctx.fillText(statusText, 0, -this.radius - 20);
     }
 
     ctx.restore();

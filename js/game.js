@@ -3,6 +3,7 @@ import { GyroscopeAssembly } from './gyroscope.js';
 import { Physics } from './physics.js';
 import { PlatformManager } from './platforms.js';
 import { Player } from './player.js';
+import { SpotlightSystem } from './spotlight.js';
 import { UI } from './ui.js';
 
 const LEVELS = {
@@ -33,6 +34,7 @@ class Game {
       140
     );
     this.platformManager = new PlatformManager(this.width, Math.floor(this.height * 0.78));
+    this.spotlight = new SpotlightSystem(this.width, this.height);
 
     this.ui = new UI({
       onPlay: () => this.startLevel(this.currentLevel),
@@ -168,6 +170,7 @@ class Game {
     this.canvas.style.height = `${this.height}px`;
 
     this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    this.spotlight?.resize(this.width, this.height);
   }
 
   update(dt) {
@@ -179,6 +182,7 @@ class Game {
       this.gyroscope.update(dt, this.player);
       this.platformManager.update(dt, this.gyroscope);
       this.platformManager.resolvePlayerCollision(this.player, dt);
+      this.spotlight.update(dt);
       this.environment.update(dt, this.player.x);
 
       const progress = Math.max(0, Math.min(1, this.player.x / Math.max(1, this.width - 40)));
@@ -198,6 +202,13 @@ class Game {
       this.gyroscope.render(this.ctx, groundY);
       this.platformManager.render(this.ctx);
       this.player.render(this.ctx);
+      this.spotlight.render(
+        this.ctx,
+        this.gyroscope.x,
+        this.gyroscope.y,
+        this.player.x,
+        this.player.y
+      );
     }
   }
 

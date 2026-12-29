@@ -94,9 +94,9 @@ export class TiltingPlatform {
 }
 
 export class PlatformManager {
-  constructor(width, groundY) {
+  constructor(width, groundY, level = 1) {
     this.joltTimer = 0;
-    this.joltInterval = 5.5; // Periodic glacial tremor every 5.5s
+    this.joltInterval = level >= 2 ? 3.8 : 5.5; // Tighter tremors in Level 2+
     this.platforms = [
       new TiltingPlatform(width * 0.25, groundY - 95, 150),
       new TiltingPlatform(width * 0.55, groundY - 155, 165),

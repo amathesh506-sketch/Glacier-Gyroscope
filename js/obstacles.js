@@ -120,11 +120,16 @@ export class SnowCornice {
 }
 
 export class ObstacleManager {
-  constructor(width) {
-    this.cornices = [
-      new SnowCornice(width * 0.34, 48, 66, 0),
-      new SnowCornice(width * 0.68, 48, 70, 2.2)
-    ];
+  constructor(width, level = 1) {
+    const c1 = new SnowCornice(width * 0.34, 48, 66, 0);
+    const c2 = new SnowCornice(width * 0.68, 48, 70, 1.8);
+    if (level >= 2) {
+      c1.idleDuration = 2.2;
+      c2.idleDuration = 2.2;
+      c1.warningDuration = 1.2;
+      c2.warningDuration = 1.2;
+    }
+    this.cornices = [c1, c2];
   }
 
   update(dt, groundY, player, platformManager, onPlayerHit) {

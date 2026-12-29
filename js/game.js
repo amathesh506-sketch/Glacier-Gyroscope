@@ -16,8 +16,8 @@ const LEVELS = {
     cornicesEnabled: false
   },
   2: {
-    name: '02 • Cyan Crevasse',
-    objective: 'Cross deep glacial chasms',
+    name: '02 • Alpine Icefield Challenge',
+    objective: 'Stabilize the split bridge & reach the Beacon',
     bridgeConfig: 'split',
     spotlightEnabled: true,
     cornicesEnabled: true
@@ -139,8 +139,8 @@ class Game {
       140,
       info.bridgeConfig
     );
-    this.platformManager = new PlatformManager(this.width, groundY);
-    this.obstacleManager = new ObstacleManager(this.width);
+    this.platformManager = new PlatformManager(this.width, groundY, level);
+    this.obstacleManager = new ObstacleManager(this.width, level);
     this.checkpointX = this.width * 0.2;
 
     this.ui.showScreen(null);

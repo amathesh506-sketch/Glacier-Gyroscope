@@ -8,9 +8,9 @@ import { SpotlightSystem } from './spotlight.js';
 import { UI } from './ui.js';
 
 const LEVELS = {
-  1: { name: '01 • Frostbite Ridge', objective: 'Traverse the outer glacier shelf' },
-  2: { name: '02 • Cyan Crevasse', objective: 'Cross deep glacial chasms' },
-  3: { name: '03 • Summit Spire', objective: 'Reach the high-altitude beacon' }
+  1: { name: '01 • Frostbite Ridge', objective: 'Traverse the outer glacier shelf', bridgeConfig: 'standard' },
+  2: { name: '02 • Cyan Crevasse', objective: 'Cross deep glacial chasms', bridgeConfig: 'split' },
+  3: { name: '03 • Summit Spire', objective: 'Reach the high-altitude beacon', bridgeConfig: 'elevated' }
 };
 
 class Game {
@@ -113,6 +113,15 @@ class Game {
     this.player.vy = 0;
 
     const info = LEVELS[level] || LEVELS[1];
+    this.gyroscope = new GyroscopeAssembly(
+      this.width * 0.42,
+      groundY - 56,
+      this.width * 0.46,
+      140,
+      info.bridgeConfig
+    );
+    this.checkpointX = this.width * 0.2;
+
     this.ui.showScreen(null);
     this.ui.setHudVisible(true);
     document.getElementById('tutorial-banner')?.classList.remove('hidden');
@@ -185,6 +194,7 @@ class Game {
       this.platformManager.update(dt, this.gyroscope);
       this.platformManager.resolvePlayerCollision(this.player, dt);
       const groundY = Math.floor(this.height * 0.78);
+      this.gyroscope.resolveBridgeCollision(this.player, groundY);
       this.obstacleManager.update(
         dt,
         groundY,
@@ -192,6 +202,26 @@ class Game {
         this.platformManager,
         () => this.triggerGameOver()
       );
+
+      // Crevasse falling detection & fair checkpoint recovery
+      const overCrevasse =
+        this.player.x > this.gyroscope.bridgeX + 10 &&
+        this.player.x < this.gyroscope.bridgeX + this.gyroscope.bridgeWidth - 10;
+      if (overCrevasse && !this.gyroscope.isBridgeSafe()) {
+        this.player.isGrounded = false;
+        this.player.y += 220 * dt;
+        if (this.player.y > groundY + 70) {
+          this.player.setPosition(this.checkpointX, groundY - this.player.height / 2);
+          this.player.vx = 0;
+          this.player.vy = 0;
+          this.ui.updateHud({ status: 'Recovered' });
+        }
+      }
+
+      // Victory when reaching the Glacier Beacon
+      if (this.player.x >= this.width - 65) {
+        this.triggerVictory();
+      }
       this.spotlight.update(dt);
       this.environment.update(dt, this.player.x);
 
@@ -212,6 +242,18 @@ class Game {
       this.gyroscope.render(this.ctx, groundY);
       this.platformManager.render(this.ctx);
       this.obstacleManager.render(this.ctx, groundY);
+
+      // Glacier Beacon goal on the far right
+      this.ctx.save();
+      this.ctx.fillStyle = '#7ee8fa';
+      this.ctx.beginPath();
+      this.ctx.arc(this.width - 50, groundY - 36, 12, 0, Math.PI * 2);
+      this.ctx.fill();
+      this.ctx.strokeStyle = '#ffffff';
+      this.ctx.lineWidth = 2;
+      this.ctx.stroke();
+      this.ctx.restore();
+
       this.player.render(this.ctx);
       this.spotlight.render(
         this.ctx,

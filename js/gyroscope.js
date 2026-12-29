@@ -4,7 +4,7 @@
  * player-controlled orientation torque, alignment indicators, and bridge stability.
  */
 export class GyroscopeAssembly {
-  constructor(x, y, bridgeX, bridgeWidth = 140) {
+  constructor(x, y, bridgeX, bridgeWidth = 140, bridgeConfig = 'standard') {
     this.x = x;
     this.y = y;
     this.radius = 44;
@@ -12,6 +12,7 @@ export class GyroscopeAssembly {
     // Connected bridge platform over crevasse
     this.bridgeX = bridgeX;
     this.bridgeWidth = bridgeWidth;
+    this.bridgeConfig = bridgeConfig; // 'standard' | 'split' | 'elevated'
     this.bridgeProgress = 0; // 0 = retracted, 1 = extended & stable
 
     // Precession & orientation physics (radians)
@@ -108,32 +109,85 @@ export class GyroscopeAssembly {
     this.bridgeProgress += (targetBridge - this.bridgeProgress) * Math.min(1, dt * 4.5);
   }
 
+  isBridgeSafe() {
+    return this.state === 'aligned' && this.bridgeProgress >= 0.85;
+  }
+
+  /**
+   * Resolve player standing on the gyroscope-controlled bridge.
+   */
+  resolveBridgeCollision(player, groundY) {
+    if (!this.isBridgeSafe() || player.vy < 0) return false;
+
+    const bridgeY = this.bridgeConfig === 'elevated' ? groundY - 48 : groundY;
+    const withinX = player.x >= this.bridgeX && player.x <= this.bridgeX + this.bridgeWidth;
+    if (!withinX) return false;
+
+    const playerBottom = player.y + player.height / 2;
+    if (playerBottom >= bridgeY - 6 && playerBottom <= bridgeY + 18) {
+      player.y = bridgeY - player.height / 2;
+      player.vy = 0;
+      player.isGrounded = true;
+      return true;
+    }
+    return false;
+  }
+
   render(ctx, groundY) {
     this.#renderBridgePlatform(ctx, groundY);
     this.#renderGyroscope(ctx);
   }
 
   #renderBridgePlatform(ctx, groundY) {
-    const extendedW = this.bridgeWidth * this.bridgeProgress;
-    if (extendedW <= 2) return;
+    const bridgeY = this.bridgeConfig === 'elevated' ? groundY - 48 : groundY;
+    const isStable = this.isBridgeSafe();
 
     ctx.save();
-    const isStable = this.state === 'aligned';
-    const grad = ctx.createLinearGradient(0, groundY - 4, 0, groundY + 14);
-    grad.addColorStop(0, isStable ? '#9cf0ff' : '#4a7a96');
-    grad.addColorStop(1, '#123e5c');
+    // Dashed outline showing where the bridge will lock
+    if (!isStable) {
+      ctx.strokeStyle = 'rgba(255, 184, 108, 0.45)';
+      ctx.setLineDash([6, 6]);
+      ctx.lineWidth = 2;
+      ctx.strokeRect(this.bridgeX, bridgeY - 2, this.bridgeWidth, 14);
+      ctx.setLineDash([]);
+    }
 
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.roundRect(this.bridgeX, groundY - 2, extendedW, 14, 4);
-    ctx.fill();
+    const extendedW = this.bridgeWidth * this.bridgeProgress;
+    if (extendedW > 2) {
+      const grad = ctx.createLinearGradient(0, bridgeY - 4, 0, bridgeY + 14);
+      grad.addColorStop(0, isStable ? '#9cf0ff' : '#4a7a96');
+      grad.addColorStop(1, '#123e5c');
 
-    ctx.strokeStyle = isStable ? 'rgba(126, 232, 250, 0.95)' : 'rgba(255, 180, 100, 0.65)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(this.bridgeX, groundY);
-    ctx.lineTo(this.bridgeX + extendedW, groundY);
-    ctx.stroke();
+      ctx.fillStyle = grad;
+      if (this.bridgeConfig === 'split') {
+        const half = extendedW / 2;
+        ctx.beginPath();
+        ctx.roundRect(this.bridgeX, bridgeY - 2, half, 14, 4);
+        ctx.roundRect(this.bridgeX + this.bridgeWidth - half, bridgeY - 2, half, 14, 4);
+        ctx.fill();
+      } else {
+        ctx.beginPath();
+        ctx.roundRect(this.bridgeX, bridgeY - 2, extendedW, 14, 4);
+        ctx.fill();
+      }
+
+      ctx.strokeStyle = isStable ? 'rgba(126, 232, 250, 0.95)' : 'rgba(255, 180, 100, 0.65)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(this.bridgeX, bridgeY);
+      ctx.lineTo(this.bridgeX + extendedW, bridgeY);
+      ctx.stroke();
+    }
+
+    // Bridge stability indicator label
+    ctx.font = '700 11px system-ui, -apple-system, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = isStable ? '#7ee8fa' : '#ffb86c';
+    ctx.fillText(
+      isStable ? 'BRIDGE SAFE' : 'UNSTABLE • ALIGN GYRO',
+      this.bridgeX + this.bridgeWidth / 2,
+      bridgeY - 10
+    );
     ctx.restore();
   }
 

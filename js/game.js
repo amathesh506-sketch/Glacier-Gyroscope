@@ -48,20 +48,14 @@ class Game {
     this.handleResize = this.handleResize.bind(this);
     this.loop = this.loop.bind(this);
 
+    this.tiltKeys = { q: false, e: false };
     window.addEventListener('keydown', (e) => {
-      if (e.code === 'KeyE' && this.state === 'playing' && this.gyroscope.playerNearby) {
-        this.gyroscope.interact();
-      }
+      if (e.code === 'KeyQ') this.tiltKeys.q = true;
+      if (e.code === 'KeyE') this.tiltKeys.e = true;
     });
-
-    this.canvas.addEventListener('click', (e) => {
-      if (this.state !== 'playing') return;
-      const rect = this.canvas.getBoundingClientRect();
-      const cx = e.clientX - rect.left;
-      const cy = e.clientY - rect.top;
-      if (Math.hypot(cx - this.gyroscope.x, cy - this.gyroscope.y) <= this.gyroscope.radius + 16) {
-        this.gyroscope.interact();
-      }
+    window.addEventListener('keyup', (e) => {
+      if (e.code === 'KeyQ') this.tiltKeys.q = false;
+      if (e.code === 'KeyE') this.tiltKeys.e = false;
     });
   }
 
@@ -146,6 +140,8 @@ class Game {
   update(dt) {
     if (this.state === 'playing') {
       this.player.update(dt, this.physics, this.width, this.height);
+      const torqueDir = (this.tiltKeys.e ? 1 : 0) - (this.tiltKeys.q ? 1 : 0);
+      this.gyroscope.setTorqueInput(torqueDir);
       this.gyroscope.update(dt, this.player);
       this.environment.update(dt, this.player.x);
 

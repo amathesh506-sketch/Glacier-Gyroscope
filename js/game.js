@@ -120,6 +120,8 @@ class Game {
       140,
       info.bridgeConfig
     );
+    this.platformManager = new PlatformManager(this.width, groundY);
+    this.obstacleManager = new ObstacleManager(this.width);
     this.checkpointX = this.width * 0.2;
 
     this.ui.showScreen(null);

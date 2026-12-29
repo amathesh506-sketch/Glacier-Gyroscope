@@ -133,6 +133,15 @@ export class Environment {
     glow.addColorStop(1, 'rgba(110, 220, 255, 0)');
     ctx.fillStyle = glow;
     ctx.fillRect(0, 0, width, height);
+
+    // Subtle aurora borealis ribbon
+    const auroraX = width * (0.5 + Math.sin(this.time * 0.25) * 0.12);
+    const auroraGrad = ctx.createLinearGradient(0, height * 0.08, 0, height * 0.38);
+    auroraGrad.addColorStop(0, 'rgba(126, 232, 250, 0)');
+    auroraGrad.addColorStop(0.5, 'rgba(126, 232, 250, 0.08)');
+    auroraGrad.addColorStop(1, 'rgba(126, 232, 250, 0)');
+    ctx.fillStyle = auroraGrad;
+    ctx.fillRect(auroraX - width * 0.3, height * 0.08, width * 0.6, height * 0.3);
   }
 
   #renderParallaxMountains(ctx, width, height) {

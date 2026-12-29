@@ -144,6 +144,16 @@ export class Player {
     ctx.fillStyle = '#e6f8ff';
     ctx.fillRect(-11, 8, 22, 4);
 
+    // Flowing arctic scarf trailing behind
+    const scarfWave = Math.sin(this.animTime * 8) * 3;
+    ctx.strokeStyle = '#7ee8fa';
+    ctx.lineWidth = 4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-6, -8);
+    ctx.quadraticCurveTo(-16, -6 + scarfWave, -22, -2 - scarfWave * 0.5);
+    ctx.stroke();
+
     // Glowing cyan gyroscope pack on back
     ctx.fillStyle = '#7ee8fa';
     ctx.beginPath();

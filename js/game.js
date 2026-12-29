@@ -1,3 +1,4 @@
+import { AudioManager } from './audio.js';
 import { Environment } from './environment.js';
 import { GyroscopeAssembly } from './gyroscope.js';
 import { ObstacleManager } from './obstacles.js';
@@ -46,7 +47,9 @@ class Game {
     this.completedLevels = new Set();
 
     this.physics = new Physics();
+    this.audio = new AudioManager();
     this.environment = new Environment();
+    this.footstepTimer = 0;
     this.player = new Player(this.width * 0.25, this.height * 0.78 - 24);
     this.gyroscope = new GyroscopeAssembly(
       this.width * 0.42,
@@ -115,6 +118,18 @@ class Game {
     document.getElementById('btn-tutorial-close')?.addEventListener('click', () => {
       document.getElementById('tutorial-banner')?.classList.add('hidden');
     });
+
+    document.getElementById('audio-volume')?.addEventListener('input', (e) => {
+      this.audio.init();
+      this.audio.setVolume(Number(e.target.value));
+    });
+
+    const muteBtn = document.getElementById('btn-mute');
+    muteBtn?.addEventListener('click', () => {
+      this.audio.init();
+      const muted = this.audio.toggleMute();
+      muteBtn.textContent = muted ? 'Unmute' : 'Mute';
+    });
   }
 
   init() {
@@ -126,6 +141,7 @@ class Game {
   }
 
   startLevel(level) {
+    this.audio.init();
     this.currentLevel = level;
     this.state = 'playing';
 
@@ -227,7 +243,21 @@ class Game {
       const keyTorque = (this.tiltKeys.e ? 1 : 0) - (this.tiltKeys.q ? 1 : 0);
       const torqueDir = this.gyroscope.isDragging ? this.mouseTorque : keyTorque;
       this.gyroscope.setTorqueInput(torqueDir);
+      const prevGyroState = this.gyroscope.state;
       this.gyroscope.update(dt, this.player);
+      if (prevGyroState !== 'aligned' && this.gyroscope.state === 'aligned') {
+        this.audio.playStabilized();
+      }
+
+      if (this.player.state === 'walking') {
+        this.footstepTimer += dt;
+        if (this.footstepTimer >= 0.32) {
+          this.footstepTimer = 0;
+          this.audio.playFootstep();
+        }
+      } else {
+        this.footstepTimer = 0.25;
+      }
       this.platformManager.update(dt, this.gyroscope);
       this.platformManager.resolvePlayerCollision(this.player, dt);
       const groundY = Math.floor(this.height * 0.78);

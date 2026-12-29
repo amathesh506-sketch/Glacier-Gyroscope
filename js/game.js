@@ -14,7 +14,7 @@ class Game {
 
     this.physics = new Physics();
     this.environment = new Environment();
-    this.player = new Player(this.width / 2, this.height / 2);
+    this.player = new Player(this.width / 2, this.height * 0.78 - 24);
     this.ui = new UI();
 
     this.lastTime = 0;
@@ -42,14 +42,11 @@ class Game {
 
     // Reset transform and scale for crisp HiDPI rendering
     this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-
-    // Keep player centered on resize if needed
-    this.player.setPosition(this.width / 2, this.height / 2);
   }
 
   update(dt) {
-    this.environment.update(dt);
     this.player.update(dt, this.physics, this.width, this.height);
+    this.environment.update(dt, this.player.x);
     this.ui.update(dt);
   }
 

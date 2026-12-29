@@ -1,26 +1,32 @@
 /**
  * Physics module
- * Holds world constants and basic integration/boundary helpers.
+ * Holds world constants, gravity integration, and ground collision helpers.
  */
 export class Physics {
   constructor() {
-    this.gravity = 980; // px/s^2
-    this.friction = 0.98;
+    this.gravity = 1350; // px/s^2
+    this.groundFriction = 0.82;
   }
 
-  /**
-   * Clamp a value between min and max.
-   */
   clamp(value, min, max) {
     return Math.max(min, Math.min(max, value));
   }
 
   /**
-   * Keep an entity within the logical viewport bounds.
+   * Apply gravity, integrate velocity into position, and resolve ground collision.
    */
-  constrainToBounds(entity, width, height) {
-    const r = entity.radius || 0;
-    entity.x = this.clamp(entity.x, r, width - r);
-    entity.y = this.clamp(entity.y, r, height - r);
+  applyMovement(entity, dt, groundY) {
+    entity.vy += this.gravity * dt;
+    entity.x += entity.vx * dt;
+    entity.y += entity.vy * dt;
+
+    const halfH = entity.height / 2;
+    if (entity.y + halfH >= groundY) {
+      entity.y = groundY - halfH;
+      entity.vy = 0;
+      entity.isGrounded = true;
+    } else {
+      entity.isGrounded = false;
+    }
   }
 }

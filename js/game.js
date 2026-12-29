@@ -1,6 +1,7 @@
 import { Environment } from './environment.js';
 import { GyroscopeAssembly } from './gyroscope.js';
 import { Physics } from './physics.js';
+import { PlatformManager } from './platforms.js';
 import { Player } from './player.js';
 import { UI } from './ui.js';
 
@@ -31,6 +32,7 @@ class Game {
       this.width * 0.46,
       140
     );
+    this.platformManager = new PlatformManager(this.width, Math.floor(this.height * 0.78));
 
     this.ui = new UI({
       onPlay: () => this.startLevel(this.currentLevel),
@@ -143,6 +145,8 @@ class Game {
       const torqueDir = (this.tiltKeys.e ? 1 : 0) - (this.tiltKeys.q ? 1 : 0);
       this.gyroscope.setTorqueInput(torqueDir);
       this.gyroscope.update(dt, this.player);
+      this.platformManager.update(dt, this.gyroscope);
+      this.platformManager.resolvePlayerCollision(this.player, dt);
       this.environment.update(dt, this.player.x);
 
       const progress = Math.max(0, Math.min(1, this.player.x / Math.max(1, this.width - 40)));
@@ -160,6 +164,7 @@ class Game {
     if (this.state !== 'menu') {
       const groundY = Math.floor(this.height * 0.78);
       this.gyroscope.render(this.ctx, groundY);
+      this.platformManager.render(this.ctx);
       this.player.render(this.ctx);
     }
   }

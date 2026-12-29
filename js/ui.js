@@ -59,6 +59,10 @@ export class UI {
       this.handlers.onMainMenu?.();
     });
 
+    document.getElementById('btn-victory-next')?.addEventListener('click', () => {
+      this.handlers.onNextLevel?.();
+    });
+
     document.getElementById('btn-victory-restart')?.addEventListener('click', () => {
       this.handlers.onRestart?.();
     });

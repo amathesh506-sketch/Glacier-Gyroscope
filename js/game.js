@@ -8,9 +8,27 @@ import { SpotlightSystem } from './spotlight.js';
 import { UI } from './ui.js';
 
 const LEVELS = {
-  1: { name: '01 • Frostbite Ridge', objective: 'Traverse the outer glacier shelf', bridgeConfig: 'standard' },
-  2: { name: '02 • Cyan Crevasse', objective: 'Cross deep glacial chasms', bridgeConfig: 'split' },
-  3: { name: '03 • Summit Spire', objective: 'Reach the high-altitude beacon', bridgeConfig: 'elevated' }
+  1: {
+    name: '01 • Gyroscope Training',
+    objective: 'Align the gyroscope & reach the Beacon',
+    bridgeConfig: 'standard',
+    spotlightEnabled: false,
+    cornicesEnabled: false
+  },
+  2: {
+    name: '02 • Cyan Crevasse',
+    objective: 'Cross deep glacial chasms',
+    bridgeConfig: 'split',
+    spotlightEnabled: true,
+    cornicesEnabled: true
+  },
+  3: {
+    name: '03 • Summit Spire',
+    objective: 'Reach the high-altitude beacon',
+    bridgeConfig: 'elevated',
+    spotlightEnabled: true,
+    cornicesEnabled: true
+  }
 };
 
 class Game {
@@ -45,6 +63,7 @@ class Game {
       onResume: () => this.resume(),
       onTogglePause: () => this.togglePause(),
       onRestart: () => this.startLevel(this.currentLevel),
+      onNextLevel: () => this.startLevel(Math.min(3, this.currentLevel + 1)),
       onMainMenu: () => this.goToMenu()
     });
 
@@ -163,6 +182,15 @@ class Game {
   triggerVictory() {
     this.state = 'victory';
     this.ui.setHudVisible(false);
+    const nextBtn = document.getElementById('btn-victory-next');
+    if (nextBtn) {
+      if (this.currentLevel < 3) {
+        nextBtn.style.display = '';
+        nextBtn.textContent = `Continue to Level ${this.currentLevel + 1}`;
+      } else {
+        nextBtn.style.display = 'none';
+      }
+    }
     this.ui.showScreen('victory');
   }
 
@@ -197,13 +225,34 @@ class Game {
       this.platformManager.resolvePlayerCollision(this.player, dt);
       const groundY = Math.floor(this.height * 0.78);
       this.gyroscope.resolveBridgeCollision(this.player, groundY);
-      this.obstacleManager.update(
-        dt,
-        groundY,
-        this.player,
-        this.platformManager,
-        () => this.triggerGameOver()
-      );
+      const levelConfig = LEVELS[this.currentLevel] || LEVELS[1];
+
+      if (levelConfig.cornicesEnabled) {
+        this.obstacleManager.update(
+          dt,
+          groundY,
+          this.player,
+          this.platformManager,
+          () => this.triggerGameOver()
+        );
+      }
+
+      // Beginner-friendly step-by-step training messages for Level 1
+      if (this.currentLevel === 1) {
+        const tutEl = document.querySelector('#tutorial-banner .tutorial-content');
+        if (tutEl) {
+          if (this.gyroscope.isBridgeSafe()) {
+            tutEl.innerHTML =
+              '<strong>Step 3:</strong> Bridge stabilized! Walk right (<kbd>D</kbd> / <kbd>&rarr;</kbd>) across the bridge to reach the glowing Beacon.';
+          } else if (this.gyroscope.playerNearby || this.gyroscope.isDragging) {
+            tutEl.innerHTML =
+              '<strong>Step 2:</strong> Hold <kbd>Q</kbd> / <kbd>E</kbd> or <strong>drag</strong> the gyroscope to align it vertically and stabilize the platforms.';
+          } else {
+            tutEl.innerHTML =
+              '<strong>Step 1 (Gyroscope Training):</strong> Move right (<kbd>D</kbd> / <kbd>&rarr;</kbd>) to the spinning gyroscope. Notice how gentle tremors tilt the platforms!';
+          }
+        }
+      }
 
       // Crevasse falling detection & fair checkpoint recovery
       const overCrevasse =
@@ -220,11 +269,18 @@ class Game {
         }
       }
 
+      // Update forward checkpoint after crossing the crevasse bridge
+      if (this.player.x > this.gyroscope.bridgeX + this.gyroscope.bridgeWidth + 15) {
+        this.checkpointX = this.gyroscope.bridgeX + this.gyroscope.bridgeWidth + 20;
+      }
+
       // Victory when reaching the Glacier Beacon
       if (this.player.x >= this.width - 65) {
         this.triggerVictory();
       }
-      this.spotlight.update(dt);
+      if (levelConfig.spotlightEnabled) {
+        this.spotlight.update(dt);
+      }
       this.environment.update(dt, this.player.x);
 
       const progress = Math.max(0, Math.min(1, this.player.x / Math.max(1, this.width - 40)));
@@ -242,8 +298,11 @@ class Game {
     if (this.state !== 'menu') {
       const groundY = Math.floor(this.height * 0.78);
       this.gyroscope.render(this.ctx, groundY);
+      const levelConfig = LEVELS[this.currentLevel] || LEVELS[1];
       this.platformManager.render(this.ctx);
-      this.obstacleManager.render(this.ctx, groundY);
+      if (levelConfig.cornicesEnabled) {
+        this.obstacleManager.render(this.ctx, groundY);
+      }
 
       // Glacier Beacon goal on the far right
       this.ctx.save();
@@ -257,13 +316,15 @@ class Game {
       this.ctx.restore();
 
       this.player.render(this.ctx);
-      this.spotlight.render(
-        this.ctx,
-        this.gyroscope.x,
-        this.gyroscope.y,
-        this.player.x,
-        this.player.y
-      );
+      if (levelConfig.spotlightEnabled) {
+        this.spotlight.render(
+          this.ctx,
+          this.gyroscope.x,
+          this.gyroscope.y,
+          this.player.x,
+          this.player.y
+        );
+      }
     }
   }
 

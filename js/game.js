@@ -42,6 +42,8 @@ class Game {
 
     this.state = 'menu'; // 'menu' | 'playing' | 'paused' | 'victory' | 'gameover'
     this.currentLevel = 1;
+    this.unlockedLevels = new Set([1]);
+    this.completedLevels = new Set();
 
     this.physics = new Physics();
     this.environment = new Environment();
@@ -64,6 +66,7 @@ class Game {
       onTogglePause: () => this.togglePause(),
       onRestart: () => this.startLevel(this.currentLevel),
       onNextLevel: () => this.startLevel(Math.min(3, this.currentLevel + 1)),
+      onOpenLevels: () => this.ui.updateLevelSelect(this.unlockedLevels, this.completedLevels),
       onMainMenu: () => this.goToMenu()
     });
 
@@ -181,6 +184,10 @@ class Game {
 
   triggerVictory() {
     this.state = 'victory';
+    this.completedLevels.add(this.currentLevel);
+    if (this.currentLevel < 3) {
+      this.unlockedLevels.add(this.currentLevel + 1);
+    }
     this.ui.setHudVisible(false);
     const nextBtn = document.getElementById('btn-victory-next');
     if (nextBtn) {

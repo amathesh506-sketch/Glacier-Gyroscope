@@ -91,6 +91,29 @@ export class UI {
       if (!el) return;
       el.classList.toggle('active', key === name);
     });
+    if (name === 'levels') {
+      this.handlers.onOpenLevels?.();
+    }
+  }
+
+  updateLevelSelect(unlockedLevels, completedLevels) {
+    document.querySelectorAll('.level-btn').forEach((btn) => {
+      const level = Number(btn.dataset.level) || 1;
+      const isUnlocked = unlockedLevels.has(level);
+      const isCompleted = completedLevels.has(level);
+
+      btn.disabled = !isUnlocked;
+      btn.style.opacity = isUnlocked ? '1' : '0.45';
+      btn.style.cursor = isUnlocked ? 'pointer' : 'not-allowed';
+
+      const numEl = btn.querySelector('.level-num');
+      if (numEl) {
+        const baseNum = String(level).padStart(2, '0');
+        if (isCompleted) numEl.textContent = `${baseNum} • ✓ Completed`;
+        else if (!isUnlocked) numEl.textContent = `${baseNum} • Locked`;
+        else numEl.textContent = baseNum;
+      }
+    });
   }
 
   setHudVisible(visible) {

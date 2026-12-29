@@ -24,11 +24,32 @@ const LEVELS = {
     cornicesEnabled: true
   },
   3: {
-    name: '03 • Summit Spire',
-    objective: 'Reach the high-altitude beacon',
+    name: '03 • Frozen Gravity Lab',
+    objective: 'Master low-gravity jumps & reach the Beacon',
     bridgeConfig: 'elevated',
     spotlightEnabled: true,
-    cornicesEnabled: true
+    cornicesEnabled: true,
+    gravity: 920,
+    windForce: 0
+  },
+  4: {
+    name: '04 • Arctic Storm Circuit',
+    objective: 'Battle strong winds & reach the Beacon',
+    bridgeConfig: 'split',
+    spotlightEnabled: true,
+    cornicesEnabled: true,
+    gravity: 1350,
+    windForce: -55
+  },
+  5: {
+    name: '05 • The Last Gyroscope',
+    objective: 'Stabilize the central gyroscope & reach the Beacon',
+    bridgeConfig: 'elevated',
+    spotlightEnabled: true,
+    cornicesEnabled: true,
+    gravity: 1350,
+    windForce: -35,
+    requireAlignedGoal: true
   }
 };
 
@@ -68,7 +89,7 @@ class Game {
       onResume: () => this.resume(),
       onTogglePause: () => this.togglePause(),
       onRestart: () => this.startLevel(this.currentLevel),
-      onNextLevel: () => this.startLevel(Math.min(3, this.currentLevel + 1)),
+      onNextLevel: () => this.startLevel(Math.min(5, this.currentLevel + 1)),
       onOpenLevels: () => this.ui.updateLevelSelect(this.unlockedLevels, this.completedLevels),
       onMainMenu: () => this.goToMenu()
     });
@@ -155,6 +176,7 @@ class Game {
     this.player.vy = 0;
 
     const info = LEVELS[level] || LEVELS[1];
+    this.physics.gravity = info.gravity || 1350;
     this.gyroscope = new GyroscopeAssembly(
       this.width * 0.42,
       groundY - 56,
@@ -205,13 +227,13 @@ class Game {
   triggerVictory() {
     this.state = 'victory';
     this.completedLevels.add(this.currentLevel);
-    if (this.currentLevel < 3) {
+    if (this.currentLevel < 5) {
       this.unlockedLevels.add(this.currentLevel + 1);
     }
     this.ui.setHudVisible(false);
     const nextBtn = document.getElementById('btn-victory-next');
     if (nextBtn) {
-      if (this.currentLevel < 3) {
+      if (this.currentLevel < 5) {
         nextBtn.style.display = '';
         nextBtn.textContent = `Continue to Level ${this.currentLevel + 1}`;
       } else {
@@ -267,6 +289,9 @@ class Game {
       const groundY = Math.floor(this.height * 0.78);
       this.gyroscope.resolveBridgeCollision(this.player, groundY);
       const levelConfig = LEVELS[this.currentLevel] || LEVELS[1];
+      if (levelConfig.windForce) {
+        this.player.x = Math.max(this.player.width / 2, this.player.x + levelConfig.windForce * dt);
+      }
 
       if (levelConfig.cornicesEnabled) {
         this.obstacleManager.update(
@@ -317,7 +342,9 @@ class Game {
 
       // Victory when reaching the Glacier Beacon
       if (this.player.x >= this.width - 65) {
-        this.triggerVictory();
+        if (!levelConfig.requireAlignedGoal || this.gyroscope.isBridgeSafe()) {
+          this.triggerVictory();
+        }
       }
       if (levelConfig.spotlightEnabled) {
         this.spotlight.update(dt);

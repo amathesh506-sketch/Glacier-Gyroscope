@@ -141,7 +141,11 @@ class Game {
   }
 
   startLevel(level) {
-    this.audio.init();
+    try {
+      this.audio.init();
+    } catch {
+      // Audio should never block gameplay
+    }
     this.currentLevel = level;
     this.state = 'playing';
 
@@ -380,7 +384,7 @@ class Game {
   }
 }
 
-window.addEventListener('DOMContentLoaded', () => {
+function bootGame() {
   const canvas = document.getElementById('game-canvas');
   if (!canvas) {
     console.error('Could not find #game-canvas element.');
@@ -389,4 +393,10 @@ window.addEventListener('DOMContentLoaded', () => {
 
   const game = new Game(canvas);
   game.init();
-});
+}
+
+if (document.readyState === 'loading') {
+  window.addEventListener('DOMContentLoaded', bootGame);
+} else {
+  bootGame();
+}

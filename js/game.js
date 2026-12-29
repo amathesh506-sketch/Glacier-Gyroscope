@@ -3,6 +3,12 @@ import { Physics } from './physics.js';
 import { Player } from './player.js';
 import { UI } from './ui.js';
 
+const LEVELS = {
+  1: { name: '01 • Frostbite Ridge', objective: 'Traverse the outer glacier shelf' },
+  2: { name: '02 • Cyan Crevasse', objective: 'Cross deep glacial chasms' },
+  3: { name: '03 • Summit Spire', objective: 'Reach the high-altitude beacon' }
+};
+
 class Game {
   constructor(canvas) {
     this.canvas = canvas;
@@ -12,10 +18,22 @@ class Game {
     this.height = window.innerHeight;
     this.dpr = window.devicePixelRatio || 1;
 
+    this.state = 'menu'; // 'menu' | 'playing' | 'paused' | 'victory' | 'gameover'
+    this.currentLevel = 1;
+
     this.physics = new Physics();
     this.environment = new Environment();
-    this.player = new Player(this.width / 2, this.height * 0.78 - 24);
-    this.ui = new UI();
+    this.player = new Player(this.width * 0.25, this.height * 0.78 - 24);
+
+    this.ui = new UI({
+      onPlay: () => this.startLevel(this.currentLevel),
+      onSelectLevel: (level) => this.startLevel(level),
+      onPause: () => this.pause(),
+      onResume: () => this.resume(),
+      onTogglePause: () => this.togglePause(),
+      onRestart: () => this.startLevel(this.currentLevel),
+      onMainMenu: () => this.goToMenu()
+    });
 
     this.lastTime = 0;
     this.rafId = null;
@@ -27,7 +45,66 @@ class Game {
   init() {
     this.handleResize();
     window.addEventListener('resize', this.handleResize);
+    this.ui.showScreen('menu');
+    this.ui.setHudVisible(false);
     this.rafId = requestAnimationFrame(this.loop);
+  }
+
+  startLevel(level) {
+    this.currentLevel = level;
+    this.state = 'playing';
+
+    const groundY = Math.floor(this.height * 0.78);
+    this.player.setPosition(this.width * 0.2, groundY - this.player.height / 2);
+    this.player.vx = 0;
+    this.player.vy = 0;
+
+    const info = LEVELS[level] || LEVELS[1];
+    this.ui.showScreen(null);
+    this.ui.setHudVisible(true);
+    this.ui.updateHud({
+      levelLabel: info.name,
+      objective: info.objective,
+      progress: 0,
+      status: 'Active'
+    });
+  }
+
+  pause() {
+    if (this.state !== 'playing') return;
+    this.state = 'paused';
+    this.ui.showScreen('pause');
+    this.ui.updateHud({ status: 'Paused' });
+  }
+
+  resume() {
+    if (this.state !== 'paused') return;
+    this.state = 'playing';
+    this.ui.showScreen(null);
+    this.ui.updateHud({ status: 'Active' });
+  }
+
+  togglePause() {
+    if (this.state === 'playing') this.pause();
+    else if (this.state === 'paused') this.resume();
+  }
+
+  goToMenu() {
+    this.state = 'menu';
+    this.ui.setHudVisible(false);
+    this.ui.showScreen('menu');
+  }
+
+  triggerVictory() {
+    this.state = 'victory';
+    this.ui.setHudVisible(false);
+    this.ui.showScreen('victory');
+  }
+
+  triggerGameOver() {
+    this.state = 'gameover';
+    this.ui.setHudVisible(false);
+    this.ui.showScreen('gameover');
   }
 
   handleResize() {
@@ -40,21 +117,29 @@ class Game {
     this.canvas.style.width = `${this.width}px`;
     this.canvas.style.height = `${this.height}px`;
 
-    // Reset transform and scale for crisp HiDPI rendering
     this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
   }
 
   update(dt) {
-    this.player.update(dt, this.physics, this.width, this.height);
-    this.environment.update(dt, this.player.x);
-    this.ui.update(dt);
+    if (this.state === 'playing') {
+      this.player.update(dt, this.physics, this.width, this.height);
+      this.environment.update(dt, this.player.x);
+
+      const progress = Math.max(0, Math.min(1, this.player.x / Math.max(1, this.width - 40)));
+      this.ui.updateHud({ progress });
+    } else if (this.state === 'menu') {
+      // Gentle ambient background drift on the main menu
+      this.environment.update(dt);
+    }
   }
 
   render() {
     this.ctx.clearRect(0, 0, this.width, this.height);
     this.environment.render(this.ctx, this.width, this.height);
-    this.player.render(this.ctx);
-    this.ui.render(this.ctx, this.width);
+
+    if (this.state !== 'menu') {
+      this.player.render(this.ctx);
+    }
   }
 
   loop(timestamp) {
@@ -62,7 +147,6 @@ class Game {
       this.lastTime = timestamp;
     }
 
-    // Clamp delta time to 50ms max to keep physics stable across tab switches
     const dt = Math.min((timestamp - this.lastTime) / 1000, 0.05);
     this.lastTime = timestamp;
 
